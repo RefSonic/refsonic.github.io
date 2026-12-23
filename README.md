@@ -1,6 +1,6 @@
-# RefSonic Bench
+# RefSonic Deck
 
-Support, privacy policy and disclaimer pages for the RefSonic Bench app.
+Support, privacy policy and disclaimer pages for the RefSonic Deck app.
 
 - Support: index.html
 - Privacy: privacy.html
