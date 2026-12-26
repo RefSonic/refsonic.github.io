@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RefSonic Ses</title><style>
+:root{--led:#7dff9b;--amber:#ffb347;--ink:#e8e4d8;--dim:#a9aea6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#161617;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+.langs{display:flex;gap:6px;justify-content:flex-end;margin-bottom:16px}
+.langs button{background:#111;border:1px solid #3a3b3e;color:var(--dim);border-radius:6px;padding:5px 11px;font:inherit;font-size:14px;cursor:pointer}
+.langs button.on{color:#000;background:var(--led)}
+.case{border-radius:16px;padding:16px;background:linear-gradient(135deg,#323235,#0d0d0e 55%,#1e1e20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 14px 26px #000}
+.case header{display:flex;justify-content:space-between;align-items:baseline;padding:0 6px 10px}
+h1{margin:0;font-size:24px;letter-spacing:.02em}
+header span{color:var(--dim);letter-spacing:.14em;font-size:13px}
+.lcd{position:relative;border-radius:10px;border:3px solid #0a0a0b;border-right-color:#3c3d41;border-bottom-color:#3c3d41;background:#040a06;overflow:hidden}
+.lcd canvas{display:block;width:100%}
+.lcd:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(128deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 24%,transparent 38%)}
+.keys{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-top:18px}
+.key{min-height:56px;border:2px solid #090909;border-radius:10px;background:radial-gradient(ellipse at 50% 20%,#4b4b4f,#1c1c1e 75%);box-shadow:0 6px 7px rgba(0,0,0,.85);color:#f2eee2;font:inherit;font-weight:600;letter-spacing:.04em;cursor:pointer}
+.key:active{transform:translateY(3px);box-shadow:0 2px 3px #000}
+.key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:9px;background:#123020}
+.key.on i{background:var(--led);box-shadow:0 0 8px var(--led)}
+.key:focus-visible,.langs button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+label{display:flex;gap:14px;align-items:center;margin:22px 4px 0}
+input{flex:1;accent-color:var(--led);height:30px;min-width:0}
+ol{margin:28px 0 0;padding-left:22px}li{margin:8px 0}
+.note{color:var(--dim);font-size:14.5px;margin-top:20px}
+@media(max-width:520px){.keys{grid-template-columns:1fr 1fr}.keys .key:first-child{grid-column:1/-1}}
+</style></head><body><main>
+<div class="langs"><button data-l="tr">Türkçe</button><button data-l="en">English</button></div>
+<div class="case"><header><h1>RefSonic</h1><span data-k="tag"></span></header>
+<div class="lcd"><canvas id="c" width="1296" height="300" role="img" aria-label="RefSonic"></canvas></div>
+<div class="keys"><button class="key" id="go"><i></i><span></span></button><button class="key" id="l"><i></i><span data-k="left"></span></button><button class="key" id="r"><i></i><span data-k="right"></span></button></div>
+<label><span data-k="vol"></span><input id="v" type="range" min="0" max="100" value="35"></label></div>
+<ol><li data-k="s1"></li><li data-k="s2"></li><li data-k="s3"></li><li data-k="s4"></li></ol>
+<p class="note" data-k="note"></p>
+</main><script>
+const T={tr:{tag:"DİNLEME NOKTASI",go:"SESİ BAŞLAT",stop:"DURDUR",left:"YALNIZ SOL",right:"YALNIZ SAĞ",vol:"Ses",
+s1:"Hoparlörlerinizi bilgisayara bağlayın ve sesi kısık başlatın.",s2:"YALNIZ SOL ve YALNIZ SAĞ ile kanalların doğru hoparlörden geldiğini kontrol edin. Ters geliyorsa kabloları değiştirin.",
+s3:"SESİ BAŞLAT'a basın. Saniyede bir, önce soldan sonra sağdan kısa bir cıvıltı duyulur.",s4:"Telefonda RefSonic Meter › Dinleme noktası'nı açın. Telefonu kulak hizasında, dinlediğiniz yerde tutun.",
+note:"Sayfa mikrofon kullanmaz, hiçbir bilgi göndermez. İnternet bağlantısı olmadan da çalışır. Ses iyileştirme, ekolayzer ve uzamsal ses gibi ayarları kapatın: iki kanalı karıştırabilirler.",off:"HAZIR",on:"ÇALIYOR"},
+en:{tag:"LISTENING SPOT",go:"START SOUND",stop:"STOP",left:"LEFT ONLY",right:"RIGHT ONLY",vol:"Volume",
+s1:"Connect your speakers to the computer and start at a low volume.",s2:"Use LEFT ONLY and RIGHT ONLY to check that each channel comes from the correct speaker. If they are swapped, swap the cables.",
+s3:"Press START SOUND. Once a second you hear a short chirp from the left, then from the right.",s4:"On the phone open RefSonic Meter › Listening spot. Hold the phone at ear height where you listen.",
+note:"This page uses no microphone and sends nothing. It works without an internet connection. Turn off sound enhancements, equalizers and spatial audio: they can mix the two channels.",off:"READY",on:"PLAYING"}};
+let lang='en',ctx=null,src=null,gain=null,mode='';const $=q=>document.querySelector(q);
+// Cıvıltılar uygulamadakiyle aynı: 80 ms, 1500-6000 Hz, sol yukarı, sağ aşağı
+function chirp(up,fs){const n=Math.round(.08*fs),a=up?1500:6000,b=up?6000:1500,x=new Float32Array(n);
+ for(let i=0;i<n;i++){const t=i/fs,e=Math.min(1,Math.min(i,n-1-i)/(.012*fs));x[i]=Math.sin(2*Math.PI*(a*t+(b-a)/.16*t*t))*(.5-.5*Math.cos(Math.PI*e))}return x}
+function stop(){if(src){src.stop();src=null}mode='';show()}
+async function play(m){if(mode===m)return stop();ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();if(src)src.stop();
+ const fs=ctx.sampleRate,b=ctx.createBuffer(2,fs,fs);if(m!=='r')b.getChannelData(0).set(chirp(true,fs),0);if(m!=='l')b.getChannelData(1).set(chirp(false,fs),fs/2);
+ gain=gain||ctx.createGain();gain.connect(ctx.destination);vol();src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.connect(gain);src.start(t0=ctx.currentTime+.05);mode=m;show();if(!ticking)tick()}
+let t0=0,ticking=false;function vol(){if(gain)gain.gain.value=(+$('#v').value/100)**2*.8}
+function show(){const t=T[lang];$('#go').classList.toggle('on',mode==='b');$('#l').classList.toggle('on',mode==='l');$('#r').classList.toggle('on',mode==='r');$('#go span').textContent=mode==='b'?t.stop:t.go;draw()}
+function tick(){ticking=!!mode;draw();if(mode)requestAnimationFrame(tick)}
+// Matris ekran: 108 x 25 nokta
+const off=document.createElement('canvas');off.width=108;off.height=25;const o=off.getContext('2d',{willReadFrequently:true});
+function draw(){const c=$('#c'),g=c.getContext('2d'),t=T[lang],p=mode?((ctx.currentTime-t0)%1+1)%1:-1,L=mode&&mode!=='r'&&p<.16,R=mode&&mode!=='l'&&p>=.5&&p<.66;
+ o.fillStyle='#000';o.fillRect(0,0,108,25);o.fillStyle='#fff';const box=(x,on)=>{o.fillRect(x,3,12,19);o.clearRect(x+1,4,10,17);o.fillRect(x+4,6,4,4);o.fillRect(x+3,12,6,6);if(!on)o.clearRect(x+4,13,4,4);if(on)for(let i=0;i<3;i++){const q=x<50?x+14+i*3:x-3-i*3;o.fillRect(q,9-i*2,1,7+i*4)}};box(4,L);box(92,R);
+ o.font='bold 11px Arial';o.textAlign='center';o.fillText(mode?t.on:t.off,54,16);
+ const d=o.getImageData(0,0,108,25).data;g.fillStyle='#040a06';g.fillRect(0,0,1296,300);
+ for(let y=0;y<25;y++)for(let x=0;x<108;x++){const on=d[(y*108+x)*4]>110&&d[(y*108+x)*4+3]>110;g.fillStyle=on?((x<28&&L)||(x>79&&R)?'#ffb347':'#7dff9b'):'#0d2216';g.beginPath();g.arc(x*12+6,y*12+6,on?5:4,0,7);g.fill()}}
+function apply(l){lang=l;document.documentElement.lang=l;document.querySelectorAll('[data-k]').forEach(e=>e.textContent=T[l][e.dataset.k]);document.querySelectorAll('.langs button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));show()}
+document.querySelectorAll('.langs button').forEach(b=>b.onclick=()=>apply(b.dataset.l));$('#go').onclick=()=>play('b');$('#l').onclick=()=>play('l');$('#r').onclick=()=>play('r');$('#v').oninput=vol;
+const q=new URLSearchParams(location.search).get('lang');apply(T[q]?q:(navigator.language||'').startsWith('tr')?'tr':'en');
+</script></body></html>
